@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculator</title>
+<link rel="stylesheet" href="style.css">
+<style>
+#sum{min-height:1.4em;text-align:right;overflow-wrap:anywhere}
+#out{text-align:right;font-size:44px;overflow-wrap:anywhere;background:var(--card);border-radius:12px;padding:12px}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.keys button{margin:0;padding:0;height:64px;font-size:26px;touch-action:manipulation;background:var(--card);color:var(--text)}
+.keys button.op{background:var(--accent);color:#fff}
+.keys .wide{grid-column:span 2}
+</style>
+</head>
+<body>
+<main>
+<p><a href="index.html">‹ Menu</a></p>
+<h1>Calculator</h1>
+<div id="sum"></div>
+<div id="out" role="status">0</div>
+<div class="keys" id="keys">
+<button data-k="C">C</button><button data-k="back" aria-label="Delete">⌫</button><button data-k="%">%</button><button class="op" data-k="÷">÷</button>
+<button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="op" data-k="×">×</button>
+<button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button class="op" data-k="−">−</button>
+<button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button class="op" data-k="+">+</button>
+<button data-k="sign">+/−</button><button data-k="0">0</button><button data-k=".">.</button><button class="op" data-k="=">=</button>
+</div>
+</main>
+<script>
+const el=id=>document.getElementById(id),OPS='+−×÷';
+// parts: finished [number, operator, ...]; entry: the number being typed
+let parts=[],entry='',done=false,error='';
+const num=e=>Number(e.replace('%',''));
+const tidy=v=>String(Number(v.toPrecision(12))).replace('-','−');
+function work(list){ // × and ÷ first, then + and −
+ const terms=[],signs=[];
+ let term=null,op=null;
+ for(let i=0;i<list.length;i+=2){
+  const t=list[i];let v=num(t.replace('−','-'));
+  if(t.endsWith('%')){
+   v/=100;
+   if(op==='+'||op==='−'){ // 200 + 10% means 200 plus 10% of 200
+    const before=work(list.slice(0,i-1));v*=before;}
+  }
+  if(op===null)term=v;
+  else if(op==='×')term*=v;
+  else if(op==='÷')term/=v;
+  else{terms.push(term);signs.push(op);term=v}
+  op=list[i+1];
+ }
+ terms.push(term);
+ return terms.slice(1).reduce((a,v,i)=>signs[i]==='+'?a+v:a-v,terms[0]);
+}
+function show(){
+ el('out').textContent=error||entry.replace('-','−')||(parts.length?parts[parts.length-2]:'0');
+ if(!done)el('sum').textContent=parts.join(' ').replace(/-/g,'−');
+}
+function press(k){
+ if(error&&k!=='C')press('C');
+ if(k==='C'){parts=[];entry='';done=false;error=''}
+ else if(/^[0-9.]$/.test(k)){
+  if(done){entry='';done=false}
+  if(entry.endsWith('%')||(k==='.'&&entry.includes('.'))||entry.replace(/\D/g,'').length>=12){}
+  else if(k==='.')entry=(entry===''||entry==='-')?entry+'0.':entry+'.';
+  else entry=(entry==='0'?'':entry==='-0'?'-':entry)+k;
+ }
+ else if(OPS.includes(k)){
+  done=false;
+  if(entry!==''&&entry!=='-'){parts.push(entry,k);entry=''}
+  else if(parts.length)parts[parts.length-1]=k;
+  else parts=['0',k];
+ }
+ else if(k==='%'){if(entry!==''&&!entry.endsWith('%')){entry+='%';done=false}}
+ else if(k==='sign'){entry=entry.startsWith('-')?entry.slice(1):'-'+entry;done=false}
+ else if(k==='back'){if(done){press('C');return}entry=entry.slice(0,-1)}
+ else if(k==='='){
+  if(done)return;
+  let list=parts.slice();
+  if(entry!==''&&entry!=='-')list.push(entry);else list.pop();
+  if(!list.length)return;
+  const v=work(list);
+  el('sum').textContent=list.join(' ').replace(/-/g,'−')+' =';
+  parts=[];done=true;
+  if(Number.isFinite(v))entry=tidy(v).replace('−','-');
+  else{entry='';error='Cannot divide by zero'}
+ }
+ show();
+}
+el('keys').onclick=e=>{const b=e.target.closest('button');if(b)press(b.dataset.k)};
+addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ const k={'-':'−','*':'×','/':'÷',Enter:'=',Backspace:'back',Escape:'C',c:'C'}[e.key]||e.key;
+ if(/^[0-9.+%=]$/.test(k)||['−','×','÷','back','C'].includes(k)){e.preventDefault();press(k)}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spirit level</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.stage{height:300px;display:flex;align-items:center;justify-content:center}
+.dial,.vial{position:relative;background:var(--card);border:2px solid var(--line)}
+.dial{width:260px;height:260px;border-radius:50%}
+.vial{width:280px;height:70px;border-radius:35px}
+.dial::after,.vial::after{content:"";position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-29px;border:2px solid var(--text);border-radius:50%}
+.bubble{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#e0a100}
+.level .bubble{background:#22a447}
+#read{text-align:center;font-size:30px;min-height:1.4em}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<p><a href="index.html">‹ Menu</a></p>
+<h1>Spirit level</h1>
+<button id="start">Start level</button>
+<p class="msg" id="msg" role="status">Tap Start, then allow access to motion if asked.</p>
+<div class="stage" id="stage" hidden>
+<div class="dial" id="dial"><div class="bubble" id="b1"></div></div>
+<div class="vial" id="vial"><div class="bubble" id="b2"></div></div>
+</div>
+<p id="read"></p>
+<div id="tools" hidden><button id="zero">Set zero</button><button id="reset">Reset zero</button></div>
+<p>Lay the iPad flat, or stand it on an edge. For best results, turn on Rotation Lock and remove any cover that stops it sitting flat.</p>
+</main>
+<script>
+const el=id=>document.getElementById(id),R=Math.PI/180;
+let zero={},up=null,now=null;
+try{zero=JSON.parse(localStorage.getItem('levelZero'))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem('levelZero',JSON.stringify(zero))}catch(e){}};
+// how far the picture on screen is turned from upright portrait
+const turn=()=>typeof window.orientation==='number'?window.orientation:(screen.orientation?screen.orientation.angle:0);
+const clamp=(v,m)=>Math.max(-m,Math.min(m,v));
+const asin=v=>Math.asin(clamp(v,1))/R;
+function onTilt(e){
+ if(e.beta===null||e.gamma===null)return;
+ const b=e.beta*R,g=e.gamma*R;
+ // direction of "up", measured against the iPad itself
+ const n=[-Math.cos(b)*Math.sin(g),Math.sin(b),Math.cos(b)*Math.cos(g)];
+ up=up?up.map((v,i)=>v+0.2*(n[i]-v)):n;
+ draw();
+}
+function draw(){
+ const [x,y,z]=up,a=turn(),c=Math.cos(a*R),s=Math.sin(a*R),flat=Math.abs(z)>0.7;
+ let level;
+ el('msg').textContent='';el('stage').hidden=el('tools').hidden=false;
+ el('dial').hidden=!flat;el('vial').hidden=flat;
+ if(flat){
+  const raw=[asin(x),asin(y)],o=zero.flat||[0,0],dx=raw[0]-o[0],dy=raw[1]-o[1];
+  const sx=dx*c-dy*s,sy=dx*s+dy*c,tilt=Math.hypot(sx,sy);
+  const k=tilt?Math.min(tilt,10)/tilt*10:0; // full travel at 10 degrees
+  el('b1').style.transform=`translate(${sx*k}px,${-sy*k}px)`;
+  level=tilt<0.5;now={key:'flat',raw};
+  el('read').textContent=`Left–right ${Math.abs(sx).toFixed(1)}°  Front–back ${Math.abs(sy).toFixed(1)}°`;
+ }else{
+  const roll=Math.atan2(x,y)/R,q=Math.round(roll/90),key='edge'+((q+4)%4);
+  const raw=roll-q*90,d=raw-(zero[key]||0);
+  el('vial').style.transform=`rotate(${q*90-a}deg)`;
+  el('b2').style.transform=`translateX(${clamp(d,10)*11}px)`;
+  level=Math.abs(d)<0.5;now={key,raw};
+  el('read').textContent=`${Math.abs(d).toFixed(1)}°`;
+ }
+ el(flat?'dial':'vial').classList.toggle('level',level);
+ if(level)el('read').textContent+=' ✓ Level';
+}
+el('start').onclick=async()=>{
+ const D=window.DeviceOrientationEvent;
+ if(!D){el('msg').textContent='This browser cannot read the tilt sensor.';return}
+ try{
+  if(D.requestPermission&&await D.requestPermission()!=='granted'){
+   el('msg').textContent='Motion access was refused. Close this Chrome tab, reopen the page and choose Allow.';return}
+ }catch(e){el('msg').textContent='Could not start the sensor: '+e.message;return}
+ addEventListener('deviceorientation',onTilt);
+ el('start').hidden=true;el('msg').textContent='Waiting for the tilt sensor…';
+};
+el('zero').onclick=()=>{
+ const big=now.key==='flat'?Math.hypot(...now.raw):Math.abs(now.raw);
+ if(big>5){alert('Set zero is only for small corrections. Put the iPad on a surface you know is level.');return}
+ zero[now.key]=now.raw;save();draw();
+};
+el('reset').onclick=()=>{zero={};save();draw()};
+</script>
+</body>
+</html>
