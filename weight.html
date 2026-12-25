@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weight converter</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p><a href="index.html">‹ Menu</a></p>
+<h1>Weight</h1>
+<p>Type in any box.</p>
+<label for="kg">Kilograms (kg)</label><input id="kg" inputmode="decimal" autocomplete="off">
+<label for="g">Grams (g)</label><input id="g" inputmode="decimal" autocomplete="off">
+<label for="st">Stones (st)</label><input id="st" inputmode="decimal" autocomplete="off">
+<label for="lb">Pounds (lb)</label><input id="lb" inputmode="decimal" autocomplete="off">
+<label for="oz">Ounces (oz)</label><input id="oz" inputmode="decimal" autocomplete="off">
+<p class="msg" id="msg" role="status"></p>
+<button id="clear">Clear</button>
+</main>
+<script src="parse.js"></script>
+<script>
+// kilograms in one of each unit (1 lb = 0.45359237 kg exactly)
+const LB=0.45359237, unit={kg:1,g:0.001,st:14*LB,lb:LB,oz:LB/16};
+const el=id=>document.getElementById(id);
+function stonesAndPounds(kg){const t=Math.round(kg/LB*10)/10,s=Math.floor(t/14);
+ return s+' st '+Number((t-s*14).toFixed(1))+' lb'}
+function update(id){const v=parse(el(id).value),ok=v>=0,kg=v*unit[id];
+ for(const k in unit)if(k!==id)el(k).value=ok?fmt(kg/unit[k]):'';
+ el('msg').textContent=ok?'In stones and pounds: '+stonesAndPounds(kg):(v<0?'Weight cannot be negative.':'');}
+for(const k in unit)el(k).addEventListener('input',()=>update(k));
+el('clear').onclick=()=>{for(const k in unit)el(k).value='';el('msg').textContent=''};
+</script>
+</body>
+</html>

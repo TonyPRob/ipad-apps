@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temperature converter</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p><a href="index.html">‹ Menu</a></p>
+<h1>Temperature</h1>
+<p>Type in any box.</p>
+<label for="c">Celsius (°C)</label><input id="c" inputmode="decimal" autocomplete="off">
+<label for="f">Fahrenheit (°F)</label><input id="f" inputmode="decimal" autocomplete="off">
+<label for="k">Kelvin (K, the scientific scale)</label><input id="k" inputmode="decimal" autocomplete="off">
+<button id="sign">+ / −</button><button id="clear">Clear</button>
+<p class="msg" id="msg" role="status"></p>
+</main>
+<script src="parse.js"></script>
+<script>
+const toC={c:v=>v,f:v=>(v-32)*5/9,k:v=>v-273.15};
+const fromC={c:v=>v,f:v=>v*9/5+32,k:v=>v+273.15};
+const el=id=>document.getElementById(id);let last='c';
+function update(id){last=id;const v=parse(el(id).value);const c=toC[id](v);
+ const low=c< -273.15-1e-9;
+ el('msg').textContent=low?'That is below absolute zero, the coldest possible temperature.':'';
+ for(const k in toC)if(k!==id)el(k).value=(isNaN(v)||low)?'':fmt(fromC[k](c));}
+for(const k in toC)el(k).addEventListener('input',()=>update(k));
+el('sign').onclick=()=>{const i=el(last);i.value=i.value.startsWith('-')?i.value.slice(1):'-'+i.value;update(last)};
+el('clear').onclick=()=>{for(const k in toC)el(k).value='';el('msg').textContent=''};
+</script>
+</body>
+</html>
